@@ -12,8 +12,15 @@ import {
   Bell,
   ArrowUpRight,
   Users,
+  Download,
+  Lock,
 } from 'lucide-react';
 import { ROLE_MAP, SUBSTITUTE_OPTIONS } from '../data/hrmsData';
+import {
+  canDownloadApprovedDocument,
+  downloadApprovedDocument,
+  getDocumentLabel,
+} from '../utils/documentPdfExport';
 
 export default function TransferInspectorDrawer({
   request,
@@ -87,6 +94,45 @@ export default function TransferInspectorDrawer({
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          {/* Structured Gate Pass / Leave Form Download Gate (Only After Final Approval) */}
+          {(request.category === 'Leave' || request.category === 'Permission') && (
+            canDownloadApprovedDocument(request) ? (
+              <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" />
+                  <div>
+                    <div className="text-xs font-bold text-emerald-950">
+                      Final Approval Granted — {getDocumentLabel(request)} Ready
+                    </div>
+                    <p className="text-[11px] text-emerald-900/80 mt-0.5">
+                      {request.category === 'Permission'
+                        ? 'Download this compact structured Gate Pass PDF to present at the campus security gate.'
+                        : 'Download this structured single-page Leave / OD Form PDF for department or HR submission.'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => downloadApprovedDocument(request)}
+                  className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition cursor-pointer shadow-xs"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Download {getDocumentLabel(request)}
+                </button>
+              </div>
+            ) : (
+              <div className="rounded-2xl bg-[#F6F5F1] border border-[#E5E2DC] px-4 py-3 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-xs text-[#5B6568]">
+                  <Lock className="w-4 h-4 text-[#737C80] shrink-0" />
+                  <span>
+                    <strong className="text-[#131B1E]">{getDocumentLabel(request)}</strong> download unlocks strictly after{' '}
+                    <strong>Final Approval</strong> ({request.status === 'Rejected' ? 'Request was declined' : 'currently in review'}).
+                  </span>
+                </div>
+              </div>
+            )
+          )}
+
           {/* Live Horizontal Pipeline Visualizer */}
           <div className="bg-white rounded-2xl border border-[#E5E2DC] p-5">
             <div className="flex items-center justify-between mb-4">

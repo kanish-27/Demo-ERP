@@ -13,6 +13,10 @@ import {
 } from 'lucide-react';
 import { LEAVE_QUOTAS, ROLE_MAP, computeRouteForRequest } from '../data/hrmsData';
 import { downloadCsv } from '../utils/csvExport';
+import {
+  canDownloadApprovedDocument,
+  downloadApprovedDocument,
+} from '../utils/documentPdfExport';
 import { StatusPill } from './TransferInspectorDrawer';
 
 export function LeavesView({ requests, onInspectRequest, onOpenApplyModal }) {
@@ -202,9 +206,28 @@ export function LeavesView({ requests, onInspectRequest, onOpenApplyModal }) {
                       <StatusPill status={req.status} />
                     </td>
                     <td className="py-3.5 px-5 text-right">
-                      <button className="p-1.5 rounded-lg border border-[#E5E2DC] bg-white hover:bg-[#EFECE4] text-[#323C3F]">
-                        <Eye className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        {canDownloadApprovedDocument(req) && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              downloadApprovedDocument(req);
+                            }}
+                            title="Download structured Leave Form (PDF)"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold cursor-pointer"
+                          >
+                            <Download className="w-3 h-3" />
+                            Leave Form
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="p-1.5 rounded-lg border border-[#E5E2DC] bg-white hover:bg-[#EFECE4] text-[#323C3F]"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -231,9 +254,9 @@ export function PermissionsView({ requests, onInspectRequest, onOpenApplyModal }
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="font-serif-display text-3xl text-[#131B1E]">Permissions</h1>
+          <h1 className="font-serif-display text-3xl text-[#131B1E]">Permissions &amp; Gate Passes</h1>
           <p className="text-sm text-[#5B6568] mt-1">
-            Track monthly 1-hour gate permission limits and fast-track HOD approvals.
+            Track monthly 1-hour gate permission limits and download structured Gate Passes after final approval.
           </p>
         </div>
         <button
@@ -241,7 +264,7 @@ export function PermissionsView({ requests, onInspectRequest, onOpenApplyModal }
           className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0F1A1C] hover:bg-[#1E3135] text-white text-xs font-semibold transition cursor-pointer shadow-xs self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
-          Apply for Permission
+          Apply for Permission / Gate Pass
         </button>
       </div>
 
@@ -356,9 +379,28 @@ export function PermissionsView({ requests, onInspectRequest, onOpenApplyModal }
                       <StatusPill status={req.status} />
                     </td>
                     <td className="py-3.5 px-5 text-right">
-                      <button className="p-1.5 rounded-lg border border-[#E5E2DC] bg-white hover:bg-[#EFECE4] text-[#323C3F]">
-                        <Eye className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="inline-flex items-center gap-1.5">
+                        {canDownloadApprovedDocument(req) && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              downloadApprovedDocument(req);
+                            }}
+                            title="Download structured Gate Pass (PDF)"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold cursor-pointer"
+                          >
+                            <Download className="w-3 h-3" />
+                            Gate Pass
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="p-1.5 rounded-lg border border-[#E5E2DC] bg-white hover:bg-[#EFECE4] text-[#323C3F]"
+                        >
+                          <Eye className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 );
@@ -502,6 +544,7 @@ export function ApplyRequestModal({ initialCategory, onClose, onSubmit }) {
                   <>
                     <option value="Afternoon Gate Permission">Afternoon Gate Permission</option>
                     <option value="Forenoon Gate Permission">Forenoon Gate Permission</option>
+                    <option value="Campus Gate Pass (Short Exit)">Campus Gate Pass (Short Exit)</option>
                   </>
                 )}
                 {category === 'Regularization' && (

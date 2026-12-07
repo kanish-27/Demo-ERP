@@ -10,8 +10,14 @@ import {
   GitMerge,
   CheckCircle2,
   Inbox,
+  Download,
 } from 'lucide-react';
 import { DECEMBER_CALENDAR, ROLE_MAP } from '../data/hrmsData';
+import {
+  canDownloadApprovedDocument,
+  downloadApprovedDocument,
+  getDocumentLabel,
+} from '../utils/documentPdfExport';
 import { StatusPill } from './TransferInspectorDrawer';
 
 export default function DashboardView({
@@ -536,9 +542,24 @@ export default function DashboardView({
                       <StatusPill status={req.status} />
                     </td>
                     <td className="py-3.5 px-5 text-right">
-                      <span className="inline-flex items-center gap-1 text-teal-700 font-semibold">
-                        Trace <ArrowRight className="w-3.5 h-3.5" />
-                      </span>
+                      <div className="inline-flex items-center gap-2">
+                        {canDownloadApprovedDocument(req) && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              downloadApprovedDocument(req);
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold cursor-pointer"
+                          >
+                            <Download className="w-3 h-3" />
+                            {getDocumentLabel(req)}
+                          </button>
+                        )}
+                        <span className="inline-flex items-center gap-1 text-teal-700 font-semibold">
+                          Trace <ArrowRight className="w-3.5 h-3.5" />
+                        </span>
+                      </div>
                     </td>
                   </tr>
                 );

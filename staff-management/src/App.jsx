@@ -146,7 +146,11 @@ export default function App() {
           toLabel: nextRole ? nextRole.shortLabel : 'HR & Payroll Ledger',
           toRoleId: nextRoleId,
           message: isLast
-            ? `${reqId} finalized and committed to Attendance & Payroll!`
+            ? req.category === 'Permission'
+              ? `${reqId} finalized! Gate Pass is ready to download.`
+              : req.category === 'Leave'
+              ? `${reqId} finalized! Leave Form is ready to download.`
+              : `${reqId} finalized and committed to Attendance & Payroll!`
             : isHodAlter
             ? `${reqId}: Class altered & transferred to ${nextRole.shortLabel}`
             : `${reqId} approved & transferred to ${nextRole.shortLabel}`,
