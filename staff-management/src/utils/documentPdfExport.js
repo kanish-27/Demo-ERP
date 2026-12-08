@@ -358,6 +358,18 @@ export function buildLeaveFormPdf(request) {
     y += 24;
   }
 
+  if (request.odProof?.status === 'Verified') {
+    c.fillRect(M, y, CW, 24, '#ECFDF5', '#A7F3D0', 0.7);
+    c.text('POST-OD PROOF:', M + 8, y + 15, { font: 'F2', size: 7.5, color: '#065F46' });
+    c.text(
+      `Verified (${request.odProof.fileName}) | 0 Loss of Pay Confirmed`,
+      M + 100,
+      y + 15,
+      { font: 'F4', size: 8.2, color: '#065F46' }
+    );
+    y += 24;
+  }
+
   y += 18;
 
   // Section 3: Multi-Level Approval Log (Compact Table)

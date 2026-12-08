@@ -103,7 +103,7 @@ export default function AuthDemoScreen({ onAuthenticated }) {
                   <label className="block text-[11px] font-semibold uppercase tracking-wider text-[#6E777A] mb-2">
                     Demo Persona (Hierarchy Level)
                   </label>
-                  <div className="grid grid-cols-2 gap-1.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                     {HIERARCHY_ROLES.map((role) => {
                       const active = role.id === selectedRoleId;
                       return (
@@ -119,7 +119,7 @@ export default function AuthDemoScreen({ onAuthenticated }) {
                         >
                           <div className="font-semibold truncate">{role.shortLabel}</div>
                           <div className={`text-[10px] truncate ${active ? 'text-teal-200' : 'text-[#737C80]'}`}>
-                            {role.name.replace('Dr. ', '').replace('Prof. ', '')}
+                            {role.name.replace('Dr. ', '').replace('Prof. ', '').replace('Ms. ', '')}
                           </div>
                         </button>
                       );
@@ -278,8 +278,8 @@ export default function AuthDemoScreen({ onAuthenticated }) {
             </h2>
             <p className="text-sm text-slate-300 mt-3 max-w-xl">
               Designed specifically for college governance: Faculty applies, HOD alters class
-              substitutes &amp; clears workload, Dean reviews academic schedule, and Principal/HR
-              syncs payroll.
+              substitutes &amp; clears workload, Dean reviews academic schedule, Accounts Team
+              manages staff salary amounts, and Principal approves final leaves &amp; salaries.
             </p>
           </div>
 
@@ -297,7 +297,8 @@ export default function AuthDemoScreen({ onAuthenticated }) {
                   { lvl: 'L1 Faculty', state: 'Submitted', color: 'bg-emerald-400' },
                   { lvl: 'L2 HOD (Class Alter)', state: 'Active Review', color: 'bg-amber-400 animate-pulse' },
                   { lvl: 'L3 Dean Academics', state: 'Queued', color: 'bg-slate-500' },
-                  { lvl: 'L4 Principal & HR', state: 'Queued', color: 'bg-slate-500' },
+                  { lvl: 'L4 Principal', state: 'Sanction & Salary Approval', color: 'bg-slate-500' },
+                  { lvl: 'L5 Accounts Team', state: 'Salary Prep & Disbursal', color: 'bg-teal-400' },
                 ].map((node, i) => (
                   <div key={i} className="flex items-center justify-between text-xs py-1">
                     <div className="flex items-center gap-2">
@@ -344,7 +345,7 @@ export default function AuthDemoScreen({ onAuthenticated }) {
 
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400 border-t border-white/10 pt-4">
             <span>Sri Eshwar College Reference Architecture · Redesigned Prototype</span>
-            <span className="font-mono-code text-teal-300">4 Roles · 4 Routing Tracks</span>
+            <span className="font-mono-code text-teal-300">5 Roles · Separate Principal &amp; Accounts Logins</span>
           </div>
         </div>
       </div>

@@ -29,11 +29,19 @@ const TOUR_STEPS = [
   },
   {
     step: 4,
-    roleId: 'L4_PRINCIPAL_HR',
+    roleId: 'L5_ACCOUNTS',
     nav: 'payroll',
-    title: 'HR & Payroll Auto-Sync',
-    summary: 'Biometric punches, leaves & comp-offs reconcile into final salary sheet with zero Excel.',
-    actionLabel: 'Open Payroll Lock',
+    title: 'Accounts Prepares Salaries',
+    summary: 'Accounts Team edits staff Basic, DA/HRA, allowances & LOP amounts and submits to Principal.',
+    actionLabel: 'Open Accounts Salary Desk',
+  },
+  {
+    step: 5,
+    roleId: 'L4_PRINCIPAL_HR',
+    nav: 'salary_approvals',
+    title: 'Principal Approves Salaries',
+    summary: 'Principal reviews every staff salary prepared by Accounts & grants final approval for disbursal.',
+    actionLabel: 'Open Principal Salary Queue',
   },
 ];
 
@@ -62,7 +70,7 @@ export default function GuidedTourStrip({
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-2.5">
           {TOUR_STEPS.map((item) => {
             const isActive = activeRoleId === item.roleId;
             return (

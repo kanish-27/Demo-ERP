@@ -110,7 +110,7 @@ export default function WorkflowBlueprintView({ requests, onInspectRequest, onSw
             </p>
           </div>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
           {HIERARCHY_ROLES.map((role, idx) => (
             <button
               key={role.id}

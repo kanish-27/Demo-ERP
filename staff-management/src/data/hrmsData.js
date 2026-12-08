@@ -47,17 +47,32 @@ export const HIERARCHY_ROLES = [
   {
     id: 'L4_PRINCIPAL_HR',
     level: 4,
-    shortLabel: 'L4 · Principal & HR',
-    roleTitle: 'Principal & HR Payroll Desk',
+    shortLabel: 'L4 · Principal',
+    roleTitle: 'Principal',
     name: 'Dr. Sudhakar V',
     initials: 'SV',
-    department: 'Institutional Governance & HR',
+    department: 'Institutional Governance',
     empCode: 'EXEC-001',
     email: 'principal@eshwar.edu.in',
     accent: '#7C2D12',
     badgeBg: 'bg-rose-50 text-rose-800 border-rose-200',
     description:
-      'Grants final executive sanction for Research OD/Extended Leave and commits verified records to Payroll & Biometric Ledger.',
+      'Grants final executive sanction for Research OD/Extended Leave and reviews & approves every staff salary sheet submitted by the Accounts Team.',
+  },
+  {
+    id: 'L5_ACCOUNTS',
+    level: 5,
+    shortLabel: 'L5 · Accounts Team',
+    roleTitle: 'Accounts & Payroll Officer',
+    name: 'Ms. Lakshmi Narayanan',
+    initials: 'LN',
+    department: 'Accounts & Finance Dept.',
+    empCode: 'ACC-007',
+    email: 'accounts@eshwar.edu.in',
+    accent: '#047857',
+    badgeBg: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    description:
+      'Manages staff salary amounts (Basic, AGP, DA, HRA, allowances, PF/PT & LOP deductions) and submits each staff salary sheet to the Principal for approval.',
   },
 ];
 
@@ -103,52 +118,141 @@ export const SUBSTITUTE_OPTIONS = [
 
 export const DEPARTMENT_SUBSTITUTES = SUBSTITUTE_OPTIONS.map((s) => s.label);
 
-export const PAYROLL_STAFF_SUMMARY = [
+export const INITIAL_STAFF_SALARIES = [
   {
     empCode: 'FAC-CSE-104',
     name: 'Dr. Tamilselvan M',
+    designation: 'Assistant Professor',
     dept: 'CSE',
+    payScale: 'Level 10 · 7th CPC',
+    bankAccountMasked: 'SBI •••• 4821',
     workingDays: 30,
     paidLeaves: 1,
     compOffCredits: 1,
     lopDays: 0,
-    netPay: '₹ 84,500',
-    syncStatus: 'Ready to Lock',
+    basicAgp: 72000,
+    daHra: 16500,
+    specialAllowance: 0,
+    pfTaxDeduction: 4000,
+    lopDeduction: 0,
+    approvalStatus: 'Pending Principal Approval',
+    accountsNote: 'Verified Dec attendance, 1 approved CL & +1 Comp-Off credit.',
+    principalRemark: '',
+    submittedBy: 'Ms. Lakshmi Narayanan (Accounts)',
+    submittedAt: '08 Dec 2026, 10:15 AM',
+    approvedBy: '',
+    approvedAt: '',
   },
   {
     empCode: 'FAC-CSE-088',
     name: 'Prof. Divya Bharathi S',
+    designation: 'Associate Professor',
     dept: 'CSE',
+    payScale: 'Level 13A · 7th CPC',
+    bankAccountMasked: 'HDFC •••• 9104',
     workingDays: 30,
     paidLeaves: 0,
     compOffCredits: 0,
     lopDays: 0,
-    netPay: '₹ 96,200',
-    syncStatus: 'Verified',
+    basicAgp: 82000,
+    daHra: 18700,
+    specialAllowance: 0,
+    pfTaxDeduction: 4500,
+    lopDeduction: 0,
+    approvalStatus: 'Draft (Accounts)',
+    accountsNote: 'Awaiting class-alteration extra session allowance check.',
+    principalRemark: '',
+    submittedBy: '',
+    submittedAt: '',
+    approvedBy: '',
+    approvedAt: '',
   },
   {
     empCode: 'FAC-ECE-041',
     name: 'Dr. Revathi N',
+    designation: 'Professor',
     dept: 'ECE',
+    payScale: 'Level 14 · 7th CPC',
+    bankAccountMasked: 'ICICI •••• 3370',
     workingDays: 30,
     paidLeaves: 2,
     compOffCredits: 1,
     lopDays: 0,
-    netPay: '₹ 1,12,000',
-    syncStatus: 'OD-Exam Protected',
+    basicAgp: 94000,
+    daHra: 21000,
+    specialAllowance: 2500,
+    pfTaxDeduction: 5500,
+    lopDeduction: 0,
+    approvalStatus: 'Pending Principal Approval',
+    accountsNote: 'Added ₹2,500 Anna Univ. Chief Examiner allowance; OD-Exam protected.',
+    principalRemark: '',
+    submittedBy: 'Ms. Lakshmi Narayanan (Accounts)',
+    submittedAt: '08 Dec 2026, 10:40 AM',
+    approvedBy: '',
+    approvedAt: '',
   },
   {
     empCode: 'FAC-MECH-029',
     name: 'Prof. Vigneshwaran P',
+    designation: 'Assistant Professor',
     dept: 'MECH',
+    payScale: 'Level 10 · 7th CPC',
+    bankAccountMasked: 'SBI •••• 6612',
     workingDays: 29,
     paidLeaves: 0,
     compOffCredits: 0,
     lopDays: 1,
-    netPay: '₹ 69,400',
-    syncStatus: '1 LOP Applied',
+    basicAgp: 60000,
+    daHra: 15800,
+    specialAllowance: 0,
+    pfTaxDeduction: 3900,
+    lopDeduction: 2500,
+    approvalStatus: 'Approved by Principal',
+    accountsNote: '1 day LOP deducted per Nov biometric exception.',
+    principalRemark: 'Approved for Dec 2026 bank disbursal.',
+    submittedBy: 'Ms. Lakshmi Narayanan (Accounts)',
+    submittedAt: '07 Dec 2026, 04:20 PM',
+    approvedBy: 'Dr. Sudhakar V (Principal)',
+    approvedAt: '07 Dec 2026, 05:10 PM',
+  },
+  {
+    empCode: 'FAC-CSE-112',
+    name: 'Prof. Arun Prakash K',
+    designation: 'Assistant Professor',
+    dept: 'CSE',
+    payScale: 'Level 10 · 7th CPC',
+    bankAccountMasked: 'AXIS •••• 7745',
+    workingDays: 30,
+    paidLeaves: 0,
+    compOffCredits: 0,
+    lopDays: 0,
+    basicAgp: 64000,
+    daHra: 14800,
+    specialAllowance: 1500,
+    pfTaxDeduction: 3800,
+    lopDeduction: 0,
+    approvalStatus: 'Draft (Accounts)',
+    accountsNote: 'Includes ₹1,500 Algorithms class substitution honorarium.',
+    principalRemark: '',
+    submittedBy: '',
+    submittedAt: '',
+    approvedBy: '',
+    approvedAt: '',
   },
 ];
+
+export const PAYROLL_STAFF_SUMMARY = INITIAL_STAFF_SALARIES;
+
+export function computeSalaryTotals(s) {
+  const gross = Number(s?.basicAgp || 0) + Number(s?.daHra || 0) + Number(s?.specialAllowance || 0);
+  const deductions = Number(s?.pfTaxDeduction || 0) + Number(s?.lopDeduction || 0);
+  const net = Math.max(0, gross - deductions);
+  return { gross, deductions, net };
+}
+
+export function formatInr(amount) {
+  return `₹ ${Number(amount || 0).toLocaleString('en-IN')}`;
+}
 
 export const WORKFLOW_BLUEPRINTS = [
   {
@@ -179,7 +283,7 @@ export const WORKFLOW_BLUEPRINTS = [
     title: 'On-Duty (Research / Exam) & Medical (> 2 Days)',
     sla: 'Avg. 1 day',
     summary: 'Full 4-level institutional traversal for funded conferences, university duty, or extended leave.',
-    rule: 'HOD assigns substitute, Dean reviews academic schedule, Principal & HR lock payroll.',
+    rule: 'HOD assigns substitute, Dean reviews academic schedule, Principal grants final leave sanction.',
     steps: ['L1_FACULTY', 'L2_HOD', 'L3_DEAN', 'L4_PRINCIPAL_HR'],
     stepLabels: ['Faculty + Proof', 'HOD Alters Class & Endorses', 'Dean Evaluation', 'Principal & HR Lock'],
     channels: ['Email + PDF Dossier', 'Substitute Notice', 'Payroll Sync'],
@@ -197,6 +301,26 @@ export const WORKFLOW_BLUEPRINTS = [
   },
 ];
 
+export function isOnDutyRequest(req) {
+  return req?.category === 'Leave' && /^On Duty/i.test(req?.subType || '');
+}
+
+export function createInitialOdProof() {
+  return {
+    status: 'Pending Upload', // 'Pending Upload' | 'In Verification' | 'Verified' | 'Returned'
+    docType: '',
+    fileName: '',
+    fileSize: '',
+    fileUrl: '',
+    remark: '',
+    uploadedAt: '',
+    route: ['L2_HOD', 'L3_DEAN', 'L4_PRINCIPAL_HR'],
+    currentStepIndex: 0,
+    lopCleared: false,
+    history: [],
+  };
+}
+
 export function computeRouteForRequest(category, subType, durationDays = 1) {
   if (category === 'Permission') {
     return ['L1_FACULTY', 'L2_HOD', 'L4_PRINCIPAL_HR'];
@@ -205,8 +329,7 @@ export function computeRouteForRequest(category, subType, durationDays = 1) {
     return ['L1_FACULTY', 'L2_HOD', 'L4_PRINCIPAL_HR'];
   }
   if (
-    subType === 'On Duty - Research' ||
-    subType === 'On Duty - Official' ||
+    /^On Duty/i.test(subType || '') ||
     subType === 'Medical Leave' ||
     durationDays > 2
   ) {
@@ -233,6 +356,7 @@ export const INITIAL_REQUESTS = [
     currentStepIndex: 1,
     status: 'In Review',
     createdAt: '04 Dec 2026, 09:12 AM',
+    odProof: createInitialOdProof(),
     history: [
       {
         stepIndex: 0,
@@ -241,6 +365,59 @@ export const INITIAL_REQUESTS = [
         timestamp: '04 Dec 2026, 09:12 AM',
         remark: 'Submitted OD-Research dossier with IEEE invite. Awaiting HOD class alteration.',
         channel: 'Portal -> L2 HOD',
+      },
+    ],
+  },
+  {
+    id: 'REQ-2026-402',
+    category: 'Leave',
+    subType: 'On Duty - Exam',
+    applicantId: 'L1_FACULTY',
+    affectedClasses: 'CS3401 Operating Systems (10:30 AM)',
+    assignedSubstitute: 'Prof. Divya Bharathi S (Assoc. Prof · CSE)',
+    fromDate: '2026-12-03',
+    toDate: '2026-12-03',
+    durationLabel: '1 Day',
+    durationDays: 1,
+    reason: 'Anna University External Practical Examiner Duty at PSG College of Technology.',
+    attachment: 'AU_Examiner_Appointment.pdf',
+    route: ['L1_FACULTY', 'L2_HOD', 'L3_DEAN', 'L4_PRINCIPAL_HR'],
+    currentStepIndex: 4,
+    status: 'Approved',
+    createdAt: '01 Dec 2026, 10:00 AM',
+    odProof: createInitialOdProof(),
+    history: [
+      {
+        stepIndex: 0,
+        roleId: 'L1_FACULTY',
+        action: 'Submitted',
+        timestamp: '01 Dec 2026, 10:00 AM',
+        remark: 'Submitted Exam Duty OD request with university appointment order.',
+        channel: 'Portal -> L2 HOD',
+      },
+      {
+        stepIndex: 1,
+        roleId: 'L2_HOD',
+        action: 'Altered Class & Forwarded',
+        timestamp: '01 Dec 2026, 11:15 AM',
+        remark: 'Assigned Prof. Divya Bharathi S for CS3401 OS. Forwarded to Dean.',
+        channel: 'Portal + Substitute Alert -> L3 Dean',
+      },
+      {
+        stepIndex: 2,
+        roleId: 'L3_DEAN',
+        action: 'Approved & Forwarded',
+        timestamp: '01 Dec 2026, 02:30 PM',
+        remark: 'Academic schedule verified. Forwarded to Principal.',
+        channel: 'Portal -> L4 Principal',
+      },
+      {
+        stepIndex: 3,
+        roleId: 'L4_PRINCIPAL_HR',
+        action: 'Final Approval',
+        timestamp: '02 Dec 2026, 09:40 AM',
+        remark: 'OD travel sanctioned. Upload relieving/attendance order on return to prevent LOP.',
+        channel: 'Sanctioned · Awaiting Post-OD Return Proof',
       },
     ],
   },
@@ -627,10 +804,16 @@ export const ROLE_TABS = {
     { id: 'calendar', label: 'Academic Calendar', icon: 'Calendar' },
   ],
   L4_PRINCIPAL_HR: [
-    { id: 'dashboard', label: 'Executive Dashboard', icon: 'LayoutDashboard' },
-    { id: 'exec_approvals', label: 'Final Sanctions & Ledger', icon: 'ShieldCheck', queueBadge: 'exec' },
+    { id: 'dashboard', label: 'Principal Dashboard', icon: 'LayoutDashboard' },
+    { id: 'exec_approvals', label: 'Final Leave & OD Sanctions', icon: 'ShieldCheck', queueBadge: 'exec' },
+    { id: 'salary_approvals', label: 'Salary Approvals', icon: 'IndianRupee', queueBadge: 'salary_principal' },
     { id: 'staff_ledger', label: 'Campus Attendance Ledger', icon: 'Clock' },
-    { id: 'payroll', label: 'Payroll & HR Sync', icon: 'IndianRupee' },
+    { id: 'calendar', label: 'Institutional Calendar', icon: 'Calendar' },
+  ],
+  L5_ACCOUNTS: [
+    { id: 'dashboard', label: 'Accounts Dashboard', icon: 'LayoutDashboard' },
+    { id: 'payroll', label: 'Manage Staff Salaries', icon: 'IndianRupee', queueBadge: 'salary_accounts' },
+    { id: 'staff_ledger', label: 'Biometric & LOP Feed', icon: 'Clock' },
     { id: 'calendar', label: 'Institutional Calendar', icon: 'Calendar' },
   ],
 };

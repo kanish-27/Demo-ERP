@@ -14,8 +14,11 @@ import {
   Users,
   Download,
   Lock,
+  Upload,
+  ShieldCheck,
+  AlertTriangle,
 } from 'lucide-react';
-import { ROLE_MAP, SUBSTITUTE_OPTIONS } from '../data/hrmsData';
+import { ROLE_MAP, SUBSTITUTE_OPTIONS, isOnDutyRequest } from '../data/hrmsData';
 import {
   canDownloadApprovedDocument,
   downloadApprovedDocument,
@@ -30,9 +33,18 @@ export default function TransferInspectorDrawer({
   onAdvanceRequest,
   onSendBackRequest,
   onRejectRequest,
+  onUploadOdProof,
+  onVerifyOdProof,
+  onReturnOdProof,
 }) {
   const [remark, setRemark] = useState('');
   const [selectedSubstitute, setSelectedSubstitute] = useState('');
+  const [odDocType, setOdDocType] = useState('Attendance / Participation Certificate');
+  const [odFileName, setOdFileName] = useState('');
+  const [odFileSize, setOdFileSize] = useState('');
+  const [odFileUrl, setOdFileUrl] = useState('');
+  const [odUploadRemark, setOdUploadRemark] = useState('');
+  const [odVerifyRemark, setOdVerifyRemark] = useState('');
 
   if (!request) return null;
 
@@ -276,6 +288,320 @@ export default function TransferInspectorDrawer({
               )}
             </div>
           </div>
+
+          {/* Post-OD Return Document Upload & 3-Tier Verification (HOD -> Dean -> Principal) */}
+          {isOnDutyRequest(request) && (
+            <div className="bg-white rounded-2xl border border-[#E5E2DC] p-5 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#131B1E] flex items-center gap-1.5">
+                    <ShieldCheck className="w-4 h-4 text-teal-700" />
+                    Post-OD Return Document &amp; LOP Protection
+                  </h3>
+                  <p className="text-[11px] text-[#6E777A] mt-0.5">
+                    Staff must upload OD proof on return; HOD, Dean &amp; Principal verify it so the OD does not convert to Loss of Pay (LOP).
+                  </p>
+                </div>
+                {(() => {
+                  const st = request.odProof?.status || 'Pending Upload';
+                  const pillCls =
+                    st === 'Verified'
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : st === 'In Verification'
+                      ? 'bg-amber-50 text-amber-800 border-amber-200'
+                      : st === 'Returned'
+                      ? 'bg-rose-50 text-rose-800 border-rose-200'
+                      : 'bg-amber-50 text-amber-900 border-amber-300';
+                  const label =
+                    st === 'Verified'
+                      ? 'Verified · 0 LOP Confirmed'
+                      : st === 'In Verification'
+                      ? `Verifying at ${ROLE_MAP[request.odProof.route[request.odProof.currentStepIndex]]?.shortLabel}`
+                      : st === 'Returned'
+                      ? 'Returned — Re-upload Needed'
+                      : request.status === 'Approved'
+                      ? 'Proof Pending (Avoid LOP)'
+                      : 'Unlocks After OD Sanction';
+                  return (
+                    <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${pillCls}`}>
+                      {label}
+                    </span>
+                  );
+                })()}
+              </div>
+
+              {/* 3-Step Verification Progress (HOD -> Dean -> Principal) */}
+              {request.odProof && (
+                <div className="grid grid-cols-3 gap-2">
+                  {(request.odProof.route || ['L2_HOD', 'L3_DEAN', 'L4_PRINCIPAL_HR']).map((rId, idx) => {
+                    const role = ROLE_MAP[rId];
+                    const st = request.odProof.status;
+                    const done = st === 'Verified' || (st === 'In Verification' && idx < request.odProof.currentStepIndex);
+                    const active = st === 'In Verification' && idx === request.odProof.currentStepIndex;
+                    return (
+                      <div
+                        key={rId}
+                        className={`rounded-xl border px-3 py-2 text-center text-[11px] ${
+                          done
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-900 font-semibold'
+                            : active
+                            ? 'bg-amber-50 border-amber-300 text-amber-950 font-semibold'
+                            : 'bg-[#FAF9F6] border-[#E5E2DC] text-[#6E777A]'
+                        }`}
+                      >
+                        <div>{role?.shortLabel}</div>
+                        <div className="text-[10px] font-mono-code mt-0.5">
+                          {done ? 'VERIFIED' : active ? 'REVIEWING' : 'QUEUED'}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Uploaded File Card */}
+              {request.odProof?.fileName && (
+                <div className="rounded-xl bg-[#FAF9F6] border border-[#E5E2DC] p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileText className="w-4 h-4 text-teal-700 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[#131B1E] truncate">
+                        {request.odProof.fileName}
+                      </div>
+                      <div className="text-[11px] text-[#6E777A]">
+                        {request.odProof.docType} · {request.odProof.fileSize} · Uploaded {request.odProof.uploadedAt}
+                      </div>
+                    </div>
+                  </div>
+                  {request.odProof.fileUrl && (
+                    <a
+                      href={request.odProof.fileUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs font-semibold text-teal-700 hover:underline"
+                    >
+                      View Document →
+                    </a>
+                  )}
+                </div>
+              )}
+
+              {/* Upload Form for L1 Faculty when OD is Approved & Proof is Pending/Returned */}
+              {request.status === 'Approved' &&
+                (!request.odProof ||
+                  request.odProof.status === 'Pending Upload' ||
+                  request.odProof.status === 'Returned') &&
+                (activeRoleId === 'L1_FACULTY' ? (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!odFileName.trim() || !onUploadOdProof) return;
+                      onUploadOdProof(request.id, {
+                        fileName: odFileName.trim(),
+                        fileSize: odFileSize || '420 KB',
+                        fileUrl: odFileUrl,
+                        docType: odDocType,
+                        remark: odUploadRemark.trim(),
+                      });
+                      setOdFileName('');
+                      setOdFileSize('');
+                      setOdFileUrl('');
+                      setOdUploadRemark('');
+                    }}
+                    className="rounded-xl bg-amber-50/70 border border-amber-200 p-4 space-y-3"
+                  >
+                    <div className="flex items-start gap-2 text-xs text-amber-950">
+                      <AlertTriangle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                      <span>
+                        <strong>Action Required on OD Return:</strong> Upload your attendance/relieving certificate so HOD, Dean &amp; Principal can verify and prevent Loss of Pay (LOP).
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                      <div>
+                        <label className="block font-semibold text-[#323C3F] mb-1">Document Type</label>
+                        <select
+                          value={odDocType}
+                          onChange={(e) => setOdDocType(e.target.value)}
+                          className="w-full rounded-xl border border-[#DFDCD5] bg-white px-3 py-2 text-xs"
+                        >
+                          <option value="Attendance / Participation Certificate">
+                            Attendance / Participation Certificate
+                          </option>
+                          <option value="University Exam Relieving Order">
+                            University Exam Relieving Order
+                          </option>
+                          <option value="Official Duty Completion Letter">
+                            Official Duty Completion Letter
+                          </option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block font-semibold text-[#323C3F] mb-1">
+                          Select OD Proof File (PDF / Image)
+                        </label>
+                        <input
+                          type="file"
+                          accept=".pdf,.png,.jpg,.jpeg,.doc,.docx"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            setOdFileName(file.name);
+                            setOdFileSize(`${Math.max(1, Math.round(file.size / 1024))} KB`);
+                            setOdFileUrl(URL.createObjectURL(file));
+                          }}
+                          className="w-full text-xs file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#0F1A1C] file:text-white file:text-xs file:font-semibold hover:file:bg-[#1E3135] cursor-pointer"
+                        />
+                      </div>
+                    </div>
+
+                    {odFileName ? (
+                      <div className="text-xs font-medium text-teal-800">
+                        Selected file: <strong>{odFileName}</strong> ({odFileSize})
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOdFileName(`OD_Return_Proof_${request.id}.pdf`);
+                          setOdFileSize('485 KB');
+                          setOdFileUrl('');
+                        }}
+                        className="text-[11px] font-semibold text-teal-800 hover:underline cursor-pointer"
+                      >
+                        + Attach sample certificate (OD_Return_Proof_{request.id}.pdf) for quick demo
+                      </button>
+                    )}
+
+                    <input
+                      type="text"
+                      value={odUploadRemark}
+                      onChange={(e) => setOdUploadRemark(e.target.value)}
+                      placeholder="Optional note (e.g. Duty completed on Dec 03, relieving order attached)"
+                      className="w-full rounded-xl border border-[#DFDCD5] bg-white px-3 py-2 text-xs"
+                    />
+
+                    <button
+                      type="submit"
+                      disabled={!odFileName.trim()}
+                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 disabled:opacity-40 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      Submit OD Return Document to HOD
+                    </button>
+                  </form>
+                ) : (
+                  <div className="rounded-xl bg-[#FAF9F6] border border-[#E5E2DC] px-4 py-3 flex items-center justify-between gap-2 text-xs">
+                    <span className="text-[#5B6568]">
+                      Awaiting staff ({ROLE_MAP[request.applicantId]?.name}) to upload post-OD return proof.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onSwitchRole('L1_FACULTY')}
+                      className="px-3 py-1.5 rounded-lg bg-[#0F1A1C] text-white text-[11px] font-semibold cursor-pointer shrink-0"
+                    >
+                      Switch to Faculty
+                    </button>
+                  </div>
+                ))}
+
+              {/* Verification Actions for HOD / Dean / Principal */}
+              {request.odProof?.status === 'In Verification' && (() => {
+                const odRoute = request.odProof.route || ['L2_HOD', 'L3_DEAN', 'L4_PRINCIPAL_HR'];
+                const currentVerifierId = odRoute[request.odProof.currentStepIndex];
+                const currentVerifier = ROLE_MAP[currentVerifierId];
+                const isFinalVerifier = request.odProof.currentStepIndex === odRoute.length - 1;
+                const nextVerifier = !isFinalVerifier
+                  ? ROLE_MAP[odRoute[request.odProof.currentStepIndex + 1]]
+                  : null;
+
+                if (activeRoleId === currentVerifierId) {
+                  return (
+                    <div className="rounded-xl bg-teal-50/70 border border-teal-300 p-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-bold text-[#131B1E]">
+                          Verify Post-OD Document ({currentVerifier?.shortLabel})
+                        </span>
+                        <span className="font-mono-code text-[10px] px-2 py-0.5 rounded bg-white border border-teal-200 text-teal-800">
+                          {isFinalVerifier ? 'FINAL LOP CLEARANCE' : `NEXT -> ${nextVerifier?.shortLabel}`}
+                        </span>
+                      </div>
+                      <input
+                        type="text"
+                        value={odVerifyRemark}
+                        onChange={(e) => setOdVerifyRemark(e.target.value)}
+                        placeholder={
+                          isFinalVerifier
+                            ? 'Optional remark (e.g. Verified proof; 0 Loss of Pay approved)'
+                            : `Verification note for ${nextVerifier?.shortLabel}...`
+                        }
+                        className="w-full rounded-xl border border-[#DFDCD5] bg-white px-3 py-2 text-xs"
+                      />
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onVerifyOdProof?.(request.id, odVerifyRemark);
+                            setOdVerifyRemark('');
+                          }}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          {isFinalVerifier
+                            ? 'Final Approve OD Proof (0 LOP)'
+                            : `Verify & Forward -> ${nextVerifier?.shortLabel}`}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onReturnOdProof?.(request.id, odVerifyRemark);
+                            setOdVerifyRemark('');
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-semibold cursor-pointer"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5" />
+                          Return for Re-upload
+                        </button>
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div className="rounded-xl bg-amber-50/70 border border-amber-200 px-4 py-3 flex items-center justify-between gap-2 text-xs">
+                    <span className="text-amber-950">
+                      OD Proof currently waiting at <strong>{currentVerifier?.shortLabel}</strong> ({currentVerifier?.name}).
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => onSwitchRole(currentVerifierId)}
+                      className="px-3 py-1.5 rounded-lg bg-[#0F1A1C] text-white text-[11px] font-semibold cursor-pointer shrink-0"
+                    >
+                      Switch to {currentVerifier?.shortLabel}
+                    </button>
+                  </div>
+                );
+              })()}
+
+              {/* OD Proof Verification Trail */}
+              {(request.odProof?.history || []).length > 0 && (
+                <div className="space-y-1.5 pt-1 border-t border-[#EEECE6]">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#6E777A]">
+                    OD Proof Verification Log
+                  </div>
+                  {request.odProof.history.map((h, i) => (
+                    <div key={i} className="text-[11px] text-[#323C3F] flex items-start justify-between gap-2 bg-[#FAF9F6] rounded-lg px-3 py-1.5">
+                      <span>
+                        <strong className="text-[#131B1E]">{ROLE_MAP[h.roleId]?.shortLabel}:</strong>{' '}
+                        {h.action} — “{h.remark}”
+                      </span>
+                      <span className="font-mono-code text-[10px] text-[#737C80] shrink-0">{h.timestamp}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Interactive Transfer Action Box */}
           {!isCompleted && currentHolder && (

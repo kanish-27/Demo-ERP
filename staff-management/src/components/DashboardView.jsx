@@ -11,8 +11,19 @@ import {
   CheckCircle2,
   Inbox,
   Download,
+  IndianRupee,
+  Send,
+  Upload,
+  FileText,
 } from 'lucide-react';
-import { DECEMBER_CALENDAR, ROLE_MAP } from '../data/hrmsData';
+import {
+  DECEMBER_CALENDAR,
+  INITIAL_STAFF_SALARIES,
+  ROLE_MAP,
+  computeSalaryTotals,
+  formatInr,
+  isOnDutyRequest,
+} from '../data/hrmsData';
 import {
   canDownloadApprovedDocument,
   downloadApprovedDocument,
@@ -23,27 +34,134 @@ import { StatusPill } from './TransferInspectorDrawer';
 export default function DashboardView({
   activeRole,
   requests,
+  salaries = INITIAL_STAFF_SALARIES,
   onOpenApplyModal,
   onInspectRequest,
   onNavigate,
   onQuickApprove,
+  onVerifyOdProof,
+  onReturnOdProof,
+  onApproveSalary,
+  onSubmitSalaryToPrincipal,
 }) {
   const pendingForMe = requests.filter(
     (r) => r.status === 'In Review' && r.route[r.currentStepIndex] === activeRole.id
   );
+  const odProofsForMe = requests.filter(
+    (r) =>
+      isOnDutyRequest(r) &&
+      r.odProof?.status === 'In Verification' &&
+      r.odProof.route?.[r.odProof.currentStepIndex] === activeRole.id
+  );
+  const facultyOdProofNeeded =
+    activeRole.id === 'L1_FACULTY'
+      ? requests.filter(
+          (r) =>
+            isOnDutyRequest(r) &&
+            r.status === 'Approved' &&
+            (!r.odProof ||
+              r.odProof.status === 'Pending Upload' ||
+              r.odProof.status === 'Returned')
+        )
+      : [];
 
+  const isAccountsTeam = activeRole.id === 'L5_ACCOUNTS';
+  const isPrincipal = activeRole.id === 'L4_PRINCIPAL_HR';
   const isExecutiveOrManager =
     activeRole.id === 'L2_HOD' ||
     activeRole.id === 'L3_DEAN' ||
-    activeRole.id === 'L4_PRINCIPAL_HR';
+    isPrincipal ||
+    isAccountsTeam;
+
+  const pendingSalariesForPrincipal = salaries.filter(
+    (s) => s.approvalStatus === 'Pending Principal Approval'
+  );
+  const draftOrReturnedSalaries = salaries.filter(
+    (s) => s.approvalStatus === 'Draft (Accounts)' || s.approvalStatus === 'Returned by Principal'
+  );
+  const approvedSalaries = salaries.filter((s) => s.approvalStatus === 'Approved by Principal');
+  const totalNetOutflow = salaries.reduce((sum, s) => sum + computeSalaryTotals(s).net, 0);
+  const approvedOutflow = approvedSalaries.reduce((sum, s) => sum + computeSalaryTotals(s).net, 0);
 
   const scopedTrackerRequests = isExecutiveOrManager
-    ? requests.filter((r) => r.route.includes(activeRole.id))
+    ? isAccountsTeam
+      ? requests.filter((r) => r.status === 'Approved')
+      : requests.filter((r) => r.route.includes(activeRole.id))
     : requests;
 
   const inTransitCount = scopedTrackerRequests.filter((r) => r.status === 'In Review').length;
 
-  const summaryCards = isExecutiveOrManager
+  const summaryCards = isAccountsTeam
+    ? [
+        {
+          title: 'Salaries To Finalize',
+          value: `${draftOrReturnedSalaries.length} Staff`,
+          pct: Math.min(draftOrReturnedSalaries.length * 25, 100),
+          color: 'bg-amber-600',
+          icon: Inbox,
+          iconBg: 'bg-amber-50 text-amber-700',
+        },
+        {
+          title: 'With Principal Approval',
+          value: `${pendingSalariesForPrincipal.length} Submitted`,
+          pct: Math.round((pendingSalariesForPrincipal.length / Math.max(1, salaries.length)) * 100),
+          color: 'bg-sky-600',
+          icon: Send,
+          iconBg: 'bg-sky-50 text-sky-700',
+        },
+        {
+          title: 'Principal Approved',
+          value: `${approvedSalaries.length} / ${salaries.length} Staff`,
+          pct: Math.round((approvedSalaries.length / Math.max(1, salaries.length)) * 100),
+          color: 'bg-emerald-600',
+          icon: CheckCircle2,
+          iconBg: 'bg-emerald-50 text-emerald-700',
+        },
+        {
+          title: 'Total Monthly Outflow',
+          value: formatInr(totalNetOutflow),
+          pct: 100,
+          color: 'bg-teal-600',
+          icon: IndianRupee,
+          iconBg: 'bg-teal-50 text-teal-700',
+        },
+      ]
+    : isPrincipal
+    ? [
+        {
+          title: 'Leave/OD Sanctions Pending',
+          value: `${pendingForMe.length} Ticket${pendingForMe.length === 1 ? '' : 's'}`,
+          pct: Math.min(pendingForMe.length * 25, 100),
+          color: 'bg-amber-600',
+          icon: Inbox,
+          iconBg: 'bg-amber-50 text-amber-700',
+        },
+        {
+          title: 'Salaries Pending Approval',
+          value: `${pendingSalariesForPrincipal.length} Staff`,
+          pct: Math.round((pendingSalariesForPrincipal.length / Math.max(1, salaries.length)) * 100),
+          color: 'bg-rose-600',
+          icon: IndianRupee,
+          iconBg: 'bg-rose-50 text-rose-700',
+        },
+        {
+          title: 'Campus Attendance Today',
+          value: '97.2% (138 / 142)',
+          pct: 97,
+          color: 'bg-teal-600',
+          icon: CheckCircle2,
+          iconBg: 'bg-teal-50 text-teal-700',
+        },
+        {
+          title: 'Approved Payroll Outflow',
+          value: formatInr(approvedOutflow),
+          pct: Math.round((approvedSalaries.length / Math.max(1, salaries.length)) * 100),
+          color: 'bg-indigo-600',
+          icon: GitMerge,
+          iconBg: 'bg-indigo-50 text-indigo-700',
+        },
+      ]
+    : isExecutiveOrManager
     ? [
         {
           title: 'Pending At Your Level',
@@ -137,7 +255,11 @@ export default function DashboardView({
             Good morning, {activeRole.name}
           </h1>
           <p className="text-sm text-[#5B6568] mt-1">
-            {pendingForMe.length > 0
+            {isAccountsTeam
+              ? `Accounts Workspace · ${draftOrReturnedSalaries.length} staff salary record(s) ready to prepare/submit to Principal.`
+              : isPrincipal
+              ? `Executive Workspace · ${pendingForMe.length} leave/OD sanction(s) and ${pendingSalariesForPrincipal.length} salary approval(s) awaiting your sign-off.`
+              : pendingForMe.length > 0
               ? `You have ${pendingForMe.length} incoming request${
                   pendingForMe.length > 1 ? 's' : ''
                 } awaiting your review & level transfer.`
@@ -153,6 +275,24 @@ export default function DashboardView({
             <GitMerge className="w-3.5 h-3.5 text-teal-700" />
             View Level Flow
           </button>
+          {isAccountsTeam && (
+            <button
+              onClick={() => onNavigate('payroll')}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold transition cursor-pointer shadow-xs"
+            >
+              <IndianRupee className="w-3.5 h-3.5" />
+              Manage Staff Salaries
+            </button>
+          )}
+          {isPrincipal && (
+            <button
+              onClick={() => onNavigate('salary_approvals')}
+              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#0F1A1C] hover:bg-[#1E3135] text-white text-xs font-semibold transition cursor-pointer shadow-xs"
+            >
+              <IndianRupee className="w-3.5 h-3.5 text-emerald-300" />
+              Review Salary Approvals ({pendingSalariesForPrincipal.length})
+            </button>
+          )}
           {!isExecutiveOrManager && (
             <>
               <button
@@ -173,6 +313,274 @@ export default function DashboardView({
           )}
         </div>
       </div>
+
+      {/* Faculty Post-OD Return Document Alert (Prevent Loss of Pay) */}
+      {facultyOdProofNeeded.length > 0 && (
+        <div className="rounded-2xl bg-amber-50/80 border border-amber-300 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center">
+                <Upload className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-amber-950">
+                  Returned from On-Duty? Upload OD Document to Avoid Loss of Pay ({facultyOdProofNeeded.length})
+                </h2>
+                <p className="text-xs text-amber-900/80">
+                  Once uploaded, HOD, Dean &amp; Principal verify your document so your OD stays protected (0 LOP).
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {facultyOdProofNeeded.map((req) => (
+              <div
+                key={`fac-od-${req.id}`}
+                className="bg-white rounded-xl border border-amber-200 p-4 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono-code text-[11px] font-bold text-[#131B1E]">{req.id}</span>
+                    <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-teal-50 text-teal-800">
+                      {req.subType}
+                    </span>
+                  </div>
+                  <div className="text-xs text-[#323C3F] mt-1 truncate">{req.reason}</div>
+                  <div className="text-[11px] text-[#6E777A] mt-0.5">
+                    {req.fromDate} ({req.durationLabel}) · {req.odProof?.status === 'Returned' ? 'Returned — Re-upload Needed' : 'Proof Pending'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onInspectRequest(req.id)}
+                  className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  Upload OD Doc
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* HOD / Dean / Principal: Post-OD Return Documents Awaiting Verification */}
+      {odProofsForMe.length > 0 && (
+        <div className="rounded-2xl bg-teal-50/70 border border-teal-200 p-5">
+          <div className="flex items-center gap-2 mb-3">
+            <div className="w-8 h-8 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center">
+              <FileText className="w-4 h-4" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-[#131B1E]">
+                Post-OD Return Documents Awaiting Verification ({odProofsForMe.length})
+              </h2>
+              <p className="text-xs text-[#5B6568]">
+                Verify staff OD return proof to approve completion and prevent Loss of Pay (LOP).
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {odProofsForMe.map((req) => {
+              const route = req.odProof.route || ['L2_HOD', 'L3_DEAN', 'L4_PRINCIPAL_HR'];
+              const isFinal = req.odProof.currentStepIndex >= route.length - 1;
+              const nextRole = !isFinal ? ROLE_MAP[route[req.odProof.currentStepIndex + 1]] : null;
+              return (
+                <div
+                  key={`od-dash-${req.id}`}
+                  className="bg-white rounded-xl border border-teal-200 p-4 flex flex-col justify-between gap-3"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono-code text-[11px] font-bold text-[#131B1E]">{req.id}</span>
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                        {req.odProof.fileName}
+                      </span>
+                    </div>
+                    <div className="text-xs font-semibold text-[#131B1E] mt-1.5">
+                      {ROLE_MAP[req.applicantId]?.name} · {req.subType} ({req.fromDate})
+                    </div>
+                    <p className="text-xs text-[#5B6568] mt-1">{req.odProof.remark}</p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#F2EFE8]">
+                    <button
+                      type="button"
+                      onClick={() => onInspectRequest(req.id)}
+                      className="text-xs font-semibold text-[#323C3F] hover:text-teal-800 cursor-pointer"
+                    >
+                      Inspect Document →
+                    </button>
+                    <div className="flex items-center gap-1.5">
+                      {onReturnOdProof && (
+                        <button
+                          type="button"
+                          onClick={() => onReturnOdProof(req.id, 'Returned for clearer OD proof.')}
+                          className="px-2.5 py-1.5 rounded-lg border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-semibold cursor-pointer"
+                        >
+                          Return
+                        </button>
+                      )}
+                      {onVerifyOdProof && (
+                        <button
+                          type="button"
+                          onClick={() => onVerifyOdProof(req.id, '')}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          {isFinal ? 'Final Approve (0 LOP)' : `Verify -> ${nextRole?.shortLabel}`}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Accounts Team Action Queue: Salaries Ready to Prepare / Submit to Principal */}
+      {isAccountsTeam && draftOrReturnedSalaries.length > 0 && (
+        <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center">
+                <IndianRupee className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-emerald-950">
+                  Accounts Salary Preparation Queue ({draftOrReturnedSalaries.length})
+                </h2>
+                <p className="text-xs text-emerald-900/80">
+                  Review amounts or submit directly to the Principal for final approval.
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={() => onNavigate('payroll')}
+              className="text-xs font-semibold text-teal-800 hover:underline cursor-pointer"
+            >
+              Open Full Salary Editor →
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {draftOrReturnedSalaries.map((sal) => {
+              const { net } = computeSalaryTotals(sal);
+              return (
+                <div
+                  key={sal.empCode}
+                  className="bg-white rounded-xl border border-emerald-200/80 p-4 flex flex-col justify-between gap-3 shadow-2xs"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono-code text-[11px] font-bold text-[#131B1E]">
+                        {sal.empCode} · {sal.dept}
+                      </span>
+                      <span className="font-mono-code text-sm font-bold text-teal-800">
+                        {formatInr(net)}
+                      </span>
+                    </div>
+                    <div className="text-sm font-bold text-[#131B1E] mt-1">{sal.name}</div>
+                    <p className="text-xs text-[#5B6568] mt-1">
+                      {sal.principalRemark ? `Principal Remark: ${sal.principalRemark}` : sal.accountsNote}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#F2EFE8]">
+                    <button
+                      onClick={() => onNavigate('payroll')}
+                      className="text-xs font-semibold text-[#323C3F] hover:text-teal-800 cursor-pointer"
+                    >
+                      Edit Amounts →
+                    </button>
+                    {onSubmitSalaryToPrincipal && (
+                      <button
+                        onClick={() => onSubmitSalaryToPrincipal(sal.empCode)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold cursor-pointer"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                        Submit to Principal
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Principal Salary Approval Queue Preview */}
+      {isPrincipal && pendingSalariesForPrincipal.length > 0 && (
+        <div className="rounded-2xl bg-rose-50/60 border border-rose-200 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-2">
+              <div className="w-8 h-8 rounded-xl bg-rose-100 text-rose-800 flex items-center justify-center">
+                <IndianRupee className="w-4 h-4" />
+              </div>
+              <div>
+                <h2 className="text-sm font-bold text-rose-950">
+                  Staff Salaries Submitted by Accounts Team ({pendingSalariesForPrincipal.length})
+                </h2>
+                <p className="text-xs text-rose-900/80">
+                  Principal sign-off required before Accounts Team can lock &amp; disburse salaries.
+                </p>
+              </div>
+            </div>
+            <button
+              onClick={() => onNavigate('salary_approvals')}
+              className="text-xs font-semibold text-rose-900 hover:underline cursor-pointer"
+            >
+              Open Salary Approvals →
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {pendingSalariesForPrincipal.map((sal) => {
+              const { net } = computeSalaryTotals(sal);
+              return (
+                <div
+                  key={sal.empCode}
+                  className="bg-white rounded-xl border border-rose-200/80 p-4 flex flex-col justify-between gap-3 shadow-2xs"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono-code text-[11px] font-bold text-[#131B1E]">
+                        {sal.empCode} · {sal.dept}
+                      </span>
+                      <span className="font-mono-code text-sm font-bold text-emerald-800">
+                        {formatInr(net)}
+                      </span>
+                    </div>
+                    <div className="text-sm font-bold text-[#131B1E] mt-1">{sal.name}</div>
+                    <p className="text-xs text-[#5B6568] mt-1">{sal.accountsNote}</p>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#F2EFE8]">
+                    <button
+                      onClick={() => onNavigate('salary_approvals')}
+                      className="text-xs font-semibold text-[#323C3F] hover:text-teal-800 cursor-pointer"
+                    >
+                      Inspect Breakdown →
+                    </button>
+                    {onApproveSalary && (
+                      <button
+                        onClick={() => onApproveSalary(sal.empCode, 'Approved from Principal Dashboard.')}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        Approve Salary
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Role-Scoped Incoming Action Queue (Highlights Level Transfer for HOD/Dean/Peer/Principal) */}
       {pendingForMe.length > 0 && (

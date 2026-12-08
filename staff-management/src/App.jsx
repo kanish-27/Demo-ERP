@@ -22,10 +22,13 @@ import {
 } from 'lucide-react';
 import {
   HIERARCHY_ROLES,
+  INITIAL_STAFF_SALARIES,
   ROLE_MAP,
   ROLE_TABS,
   INITIAL_REQUESTS,
   computeRouteForRequest,
+  createInitialOdProof,
+  isOnDutyRequest,
 } from './data/hrmsData';
 import AuthDemoScreen from './components/AuthDemoScreen';
 import DashboardView from './components/DashboardView';
@@ -41,6 +44,7 @@ import {
   CompOffView,
   CalendarView,
   PayrollView,
+  PrincipalSalaryApprovalView,
 } from './components/AttendanceAndOpsView';
 import {
   RoleApprovalQueueView,
@@ -70,6 +74,7 @@ export default function App() {
   const [activeRoleId, setActiveRoleId] = useState('L1_FACULTY');
   const [activeNav, setActiveNav] = useState('dashboard');
   const [requests, setRequests] = useState(INITIAL_REQUESTS);
+  const [salaries, setSalaries] = useState(INITIAL_STAFF_SALARIES);
   const [inspectedRequestId, setInspectedRequestId] = useState(null);
   const [applyModalCategory, setApplyModalCategory] = useState(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -99,8 +104,30 @@ export default function App() {
     }, 6500);
   };
 
-  const countPendingForRole = (roleId) =>
-    requests.filter((r) => r.status === 'In Review' && r.route[r.currentStepIndex] === roleId).length;
+  const isOdProofWaitingAt = (req, roleId) =>
+    isOnDutyRequest(req) &&
+    req.odProof?.status === 'In Verification' &&
+    req.odProof.route?.[req.odProof.currentStepIndex] === roleId;
+
+  const countPendingForRole = (roleId) => {
+    const reqPending = requests.filter(
+      (r) =>
+        (r.status === 'In Review' && r.route[r.currentStepIndex] === roleId) ||
+        isOdProofWaitingAt(r, roleId)
+    ).length;
+    if (roleId === 'L4_PRINCIPAL_HR') {
+      const salaryPending = salaries.filter(
+        (s) => s.approvalStatus === 'Pending Principal Approval'
+      ).length;
+      return reqPending + salaryPending;
+    }
+    if (roleId === 'L5_ACCOUNTS') {
+      return salaries.filter(
+        (s) => s.approvalStatus === 'Draft (Accounts)' || s.approvalStatus === 'Returned by Principal'
+      ).length;
+    }
+    return reqPending;
+  };
 
   const getTabQueueCount = (queueKey) => {
     if (!queueKey) return 0;
@@ -108,7 +135,9 @@ export default function App() {
       req.status === 'In Review' && req.route[req.currentStepIndex] === rId;
 
     if (queueKey === 'hod_leaves')
-      return requests.filter((r) => r.category === 'Leave' && isWaitingAt(r, 'L2_HOD')).length;
+      return requests.filter(
+        (r) => (r.category === 'Leave' && isWaitingAt(r, 'L2_HOD')) || isOdProofWaitingAt(r, 'L2_HOD')
+      ).length;
     if (queueKey === 'hod_permissions')
       return requests.filter((r) => r.category === 'Permission' && isWaitingAt(r, 'L2_HOD'))
         .length;
@@ -118,9 +147,18 @@ export default function App() {
           (r.category === 'Regularization' || r.category === 'CompOff') &&
           isWaitingAt(r, 'L2_HOD')
       ).length;
-    if (queueKey === 'dean') return requests.filter((r) => isWaitingAt(r, 'L3_DEAN')).length;
+    if (queueKey === 'dean')
+      return requests.filter((r) => isWaitingAt(r, 'L3_DEAN') || isOdProofWaitingAt(r, 'L3_DEAN')).length;
     if (queueKey === 'exec')
-      return requests.filter((r) => isWaitingAt(r, 'L4_PRINCIPAL_HR')).length;
+      return requests.filter(
+        (r) => isWaitingAt(r, 'L4_PRINCIPAL_HR') || isOdProofWaitingAt(r, 'L4_PRINCIPAL_HR')
+      ).length;
+    if (queueKey === 'salary_principal')
+      return salaries.filter((s) => s.approvalStatus === 'Pending Principal Approval').length;
+    if (queueKey === 'salary_accounts')
+      return salaries.filter(
+        (s) => s.approvalStatus === 'Draft (Accounts)' || s.approvalStatus === 'Returned by Principal'
+      ).length;
     return 0;
   };
 
@@ -289,6 +327,7 @@ export default function App() {
       currentStepIndex: 1,
       status: 'In Review',
       createdAt: `Today, ${now}`,
+      ...(isOnDutyRequest(formData) ? { odProof: createInitialOdProof() } : {}),
       history: [
         {
           stepIndex: 0,
@@ -315,8 +354,319 @@ export default function App() {
     });
   };
 
+  const handleUploadOdProof = (reqId, { fileName, fileSize, fileUrl, docType, remark }) => {
+    const now = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    setRequests((prev) =>
+      prev.map((req) => {
+        if (req.id !== reqId) return req;
+        const baseProof = req.odProof || createInitialOdProof();
+        return {
+          ...req,
+          odProof: {
+            ...baseProof,
+            status: 'In Verification',
+            docType: docType || 'OD Attendance / Completion Certificate',
+            fileName,
+            fileSize: fileSize || 'PDF Document',
+            fileUrl: fileUrl || '',
+            remark: remark || 'Uploaded post-OD return document for verification.',
+            uploadedAt: `Today, ${now}`,
+            route: ['L2_HOD', 'L3_DEAN', 'L4_PRINCIPAL_HR'],
+            currentStepIndex: 0,
+            lopCleared: false,
+            history: [
+              ...(baseProof.history || []),
+              {
+                roleId: 'L1_FACULTY',
+                action: 'Uploaded Post-OD Document',
+                timestamp: `Today, ${now}`,
+                remark: `${docType || 'OD Proof'} (${fileName}): ${remark || 'Submitted on return from OD to avoid LOP.'}`,
+              },
+            ],
+          },
+        };
+      })
+    );
+    showTransferNotification({
+      id: `od-up-${reqId}-${Date.now()}`,
+      reqId,
+      fromLabel: 'L1 · Faculty',
+      toLabel: 'L2 · HOD',
+      toRoleId: 'L2_HOD',
+      message: `${reqId}: Post-OD proof uploaded & sent to HOD -> Dean -> Principal for LOP clearance.`,
+    });
+  };
+
+  const handleVerifyOdProof = (reqId, remark) => {
+    const now = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    let completed = false;
+    setRequests((prev) =>
+      prev.map((req) => {
+        if (req.id !== reqId || !req.odProof) return req;
+        const proof = req.odProof;
+        const route = proof.route || ['L2_HOD', 'L3_DEAN', 'L4_PRINCIPAL_HR'];
+        const actingRoleId = route[proof.currentStepIndex];
+        const isLast = proof.currentStepIndex >= route.length - 1;
+        const nextRoleId = !isLast ? route[proof.currentStepIndex + 1] : null;
+        const nextRole = nextRoleId ? ROLE_MAP[nextRoleId] : null;
+        completed = isLast;
+
+        showTransferNotification({
+          id: `od-ver-${reqId}-${Date.now()}`,
+          reqId,
+          fromLabel: ROLE_MAP[actingRoleId]?.shortLabel,
+          toLabel: nextRole ? nextRole.shortLabel : '0 LOP Confirmed',
+          toRoleId: nextRoleId,
+          message: isLast
+            ? `${reqId}: Post-OD proof approved by Principal! Protected from Loss of Pay (0 LOP).`
+            : `${reqId}: OD return proof verified by ${ROLE_MAP[actingRoleId]?.shortLabel} -> forwarded to ${nextRole.shortLabel}.`,
+        });
+
+        return {
+          ...req,
+          odProof: {
+            ...proof,
+            currentStepIndex: isLast ? route.length : proof.currentStepIndex + 1,
+            status: isLast ? 'Verified' : 'In Verification',
+            lopCleared: isLast,
+            history: [
+              ...(proof.history || []),
+              {
+                roleId: actingRoleId,
+                action: isLast ? 'Final OD Proof Approved (0 LOP)' : 'OD Proof Verified & Forwarded',
+                timestamp: `Today, ${now}`,
+                remark:
+                  remark?.trim() ||
+                  (isLast
+                    ? 'Verified post-OD document. Sanctioned as On-Duty with 0 Loss of Pay.'
+                    : `Document verified. Forwarding to ${nextRole?.shortLabel}.`),
+              },
+            ],
+          },
+        };
+      })
+    );
+
+    if (completed) {
+      setSalaries((prev) =>
+        prev.map((s) =>
+          s.empCode === 'FAC-CSE-104'
+            ? {
+                ...s,
+                lopDays: 0,
+                lopDeduction: 0,
+                accountsNote: `${s.accountsNote ? `${s.accountsNote} · ` : ''}Post-OD proof verified by Principal (${reqId} · 0 LOP).`,
+              }
+            : s
+        )
+      );
+    }
+  };
+
+  const handleReturnOdProof = (reqId, remark) => {
+    const now = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    setRequests((prev) =>
+      prev.map((req) => {
+        if (req.id !== reqId || !req.odProof) return req;
+        const proof = req.odProof;
+        const actingRoleId = (proof.route || ['L2_HOD', 'L3_DEAN', 'L4_PRINCIPAL_HR'])[
+          proof.currentStepIndex
+        ];
+        return {
+          ...req,
+          odProof: {
+            ...proof,
+            status: 'Returned',
+            currentStepIndex: 0,
+            lopCleared: false,
+            history: [
+              ...(proof.history || []),
+              {
+                roleId: actingRoleId,
+                action: 'Returned OD Proof for Re-upload',
+                timestamp: `Today, ${now}`,
+                remark: remark?.trim() || 'Document unclear or incomplete. Please re-upload OD proof.',
+              },
+            ],
+          },
+        };
+      })
+    );
+    showTransferNotification({
+      id: `od-ret-${reqId}-${Date.now()}`,
+      reqId,
+      fromLabel: activeRole.shortLabel,
+      toLabel: 'L1 · Faculty',
+      toRoleId: 'L1_FACULTY',
+      message: `${reqId}: OD return document returned to staff for re-upload.`,
+    });
+  };
+
+  const handleUpdateSalary = (empCode, updatedFields, submitNow = false) => {
+    const now = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    let staffName = empCode;
+    setSalaries((prev) =>
+      prev.map((s) => {
+        if (s.empCode !== empCode) return s;
+        staffName = s.name;
+        return {
+          ...s,
+          ...updatedFields,
+          approvalStatus: submitNow ? 'Pending Principal Approval' : 'Draft (Accounts)',
+          submittedBy: submitNow ? `${activeRole.name} (Accounts)` : s.submittedBy,
+          submittedAt: submitNow ? `Today, ${now}` : s.submittedAt,
+          principalRemark: submitNow ? '' : s.principalRemark,
+        };
+      })
+    );
+    showTransferNotification({
+      id: `sal-${empCode}-${Date.now()}`,
+      reqId: empCode,
+      fromLabel: 'L5 · Accounts Team',
+      toLabel: submitNow ? 'L4 · Principal' : 'Accounts Draft',
+      toRoleId: submitNow ? 'L4_PRINCIPAL_HR' : null,
+      message: submitNow
+        ? `Salary details for ${staffName} updated & submitted to Principal for approval.`
+        : `Saved salary draft for ${staffName}.`,
+    });
+  };
+
+  const handleSubmitSalaryToPrincipal = (empCode) => {
+    const now = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    let staffName = empCode;
+    setSalaries((prev) =>
+      prev.map((s) => {
+        if (s.empCode !== empCode) return s;
+        staffName = s.name;
+        return {
+          ...s,
+          approvalStatus: 'Pending Principal Approval',
+          submittedBy: `${activeRole.name} (Accounts)`,
+          submittedAt: `Today, ${now}`,
+          principalRemark: '',
+        };
+      })
+    );
+    showTransferNotification({
+      id: `sal-sub-${empCode}-${Date.now()}`,
+      reqId: empCode,
+      fromLabel: 'L5 · Accounts Team',
+      toLabel: 'L4 · Principal',
+      toRoleId: 'L4_PRINCIPAL_HR',
+      message: `Salary sheet for ${staffName} sent to Principal for approval.`,
+    });
+  };
+
+  const handleSubmitAllDraftsToPrincipal = () => {
+    const now = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    let count = 0;
+    setSalaries((prev) =>
+      prev.map((s) => {
+        if (s.approvalStatus !== 'Draft (Accounts)' && s.approvalStatus !== 'Returned by Principal') {
+          return s;
+        }
+        count += 1;
+        return {
+          ...s,
+          approvalStatus: 'Pending Principal Approval',
+          submittedBy: `${activeRole.name} (Accounts)`,
+          submittedAt: `Today, ${now}`,
+          principalRemark: '',
+        };
+      })
+    );
+    if (count > 0) {
+      showTransferNotification({
+        id: `sal-batch-${Date.now()}`,
+        reqId: `${count} STAFF`,
+        fromLabel: 'L5 · Accounts Team',
+        toLabel: 'L4 · Principal',
+        toRoleId: 'L4_PRINCIPAL_HR',
+        message: `Submitted ${count} staff salary sheet(s) to Principal for approval.`,
+      });
+    }
+  };
+
+  const handleApproveSalary = (empCode, remark) => {
+    const now = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    let staffName = empCode;
+    setSalaries((prev) =>
+      prev.map((s) => {
+        if (s.empCode !== empCode) return s;
+        staffName = s.name;
+        return {
+          ...s,
+          approvalStatus: 'Approved by Principal',
+          principalRemark: remark || 'Approved for bank disbursal.',
+          approvedBy: `${activeRole.name} (Principal)`,
+          approvedAt: `Today, ${now}`,
+        };
+      })
+    );
+    showTransferNotification({
+      id: `sal-app-${empCode}-${Date.now()}`,
+      reqId: empCode,
+      fromLabel: 'L4 · Principal',
+      toLabel: 'L5 · Accounts Team',
+      toRoleId: 'L5_ACCOUNTS',
+      message: `Principal approved ${staffName}'s salary! Ready in Accounts Team payroll.`,
+    });
+  };
+
+  const handleReturnSalary = (empCode, remark) => {
+    let staffName = empCode;
+    setSalaries((prev) =>
+      prev.map((s) => {
+        if (s.empCode !== empCode) return s;
+        staffName = s.name;
+        return {
+          ...s,
+          approvalStatus: 'Returned by Principal',
+          principalRemark: remark,
+        };
+      })
+    );
+    showTransferNotification({
+      id: `sal-ret-${empCode}-${Date.now()}`,
+      reqId: empCode,
+      fromLabel: 'L4 · Principal',
+      toLabel: 'L5 · Accounts Team',
+      toRoleId: 'L5_ACCOUNTS',
+      message: `Principal returned ${staffName}'s salary to Accounts Team for revision.`,
+    });
+  };
+
+  const handleApproveAllPendingSalaries = () => {
+    const now = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
+    let count = 0;
+    setSalaries((prev) =>
+      prev.map((s) => {
+        if (s.approvalStatus !== 'Pending Principal Approval') return s;
+        count += 1;
+        return {
+          ...s,
+          approvalStatus: 'Approved by Principal',
+          principalRemark: 'Approved for bank disbursal.',
+          approvedBy: `${activeRole.name} (Principal)`,
+          approvedAt: `Today, ${now}`,
+        };
+      })
+    );
+    if (count > 0) {
+      showTransferNotification({
+        id: `sal-app-all-${Date.now()}`,
+        reqId: `${count} STAFF`,
+        fromLabel: 'L4 · Principal',
+        toLabel: 'L5 · Accounts Team',
+        toRoleId: 'L5_ACCOUNTS',
+        message: `Principal approved all ${count} pending staff salaries!`,
+      });
+    }
+  };
+
   const handleResetDemo = () => {
     setRequests(INITIAL_REQUESTS);
+    setSalaries(INITIAL_STAFF_SALARIES);
     switchActiveRole('L1_FACULTY', 'dashboard');
     setInspectedRequestId(null);
     setTransferToast(null);
@@ -654,6 +1004,7 @@ export default function App() {
               <DashboardView
                 activeRole={activeRole}
                 requests={requests}
+                salaries={salaries}
                 onOpenApplyModal={(cat) => setApplyModalCategory(cat)}
                 onInspectRequest={(id) => setInspectedRequestId(id)}
                 onNavigate={(nav) => {
@@ -665,6 +1016,10 @@ export default function App() {
                   }
                 }}
                 onQuickApprove={handleAdvanceRequest}
+                onVerifyOdProof={handleVerifyOdProof}
+                onReturnOdProof={handleReturnOdProof}
+                onApproveSalary={handleApproveSalary}
+                onSubmitSalaryToPrincipal={handleSubmitSalaryToPrincipal}
               />
             )}
 
@@ -723,6 +1078,8 @@ export default function App() {
                 onInspectRequest={(id) => setInspectedRequestId(id)}
                 onQuickApprove={handleAdvanceRequest}
                 onSendBackRequest={handleSendBackRequest}
+                onVerifyOdProof={handleVerifyOdProof}
+                onReturnOdProof={handleReturnOdProof}
               />
             )}
             {activeNav === 'hod_permissions' && (
@@ -764,16 +1121,18 @@ export default function App() {
                 onInspectRequest={(id) => setInspectedRequestId(id)}
                 onQuickApprove={handleAdvanceRequest}
                 onSendBackRequest={handleSendBackRequest}
+                onVerifyOdProof={handleVerifyOdProof}
+                onReturnOdProof={handleReturnOdProof}
               />
             )}
             {activeNav === 'academic_coverage' && (
               <RosterCoverageView scope="campus" requests={requests} />
             )}
 
-            {/* L4 Principal & HR Specific Views */}
+            {/* L4 Principal Specific Views */}
             {activeNav === 'exec_approvals' && (
               <RoleApprovalQueueView
-                title="Executive Sanctions & HR Ledger Commits"
+                title="Executive Leave & OD Sanctions"
                 subtitle="Final institutional sign-off for Research OD, Extended Leaves, Comp-Off, and Biometric Fixes."
                 activeRole={activeRole}
                 requests={requests}
@@ -781,6 +1140,16 @@ export default function App() {
                 onInspectRequest={(id) => setInspectedRequestId(id)}
                 onQuickApprove={handleAdvanceRequest}
                 onSendBackRequest={handleSendBackRequest}
+                onVerifyOdProof={handleVerifyOdProof}
+                onReturnOdProof={handleReturnOdProof}
+              />
+            )}
+            {activeNav === 'salary_approvals' && (
+              <PrincipalSalaryApprovalView
+                salaries={salaries}
+                onApproveSalary={handleApproveSalary}
+                onReturnSalary={handleReturnSalary}
+                onApproveAllPending={handleApproveAllPendingSalaries}
               />
             )}
             {activeNav === 'staff_ledger' && (
@@ -793,7 +1162,14 @@ export default function App() {
             {/* Shared Role-Accessible Views */}
             {activeNav === 'calendar' && <CalendarView />}
             {activeNav === 'payroll' && (
-              <PayrollView requests={requests} activeRoleId={activeRoleId} />
+              <PayrollView
+                requests={requests}
+                activeRoleId={activeRoleId}
+                salaries={salaries}
+                onUpdateSalary={handleUpdateSalary}
+                onSubmitSalaryToPrincipal={handleSubmitSalaryToPrincipal}
+                onSubmitAllDraftsToPrincipal={handleSubmitAllDraftsToPrincipal}
+              />
             )}
           </div>
         </main>
@@ -847,6 +1223,9 @@ export default function App() {
         onAdvanceRequest={handleAdvanceRequest}
         onSendBackRequest={handleSendBackRequest}
         onRejectRequest={handleRejectRequest}
+        onUploadOdProof={handleUploadOdProof}
+        onVerifyOdProof={handleVerifyOdProof}
+        onReturnOdProof={handleReturnOdProof}
       />
 
       {/* Apply Request Modal */}

@@ -10,8 +10,10 @@ import {
   ArrowRight,
   GitMerge,
   Send,
+  Upload,
+  CheckCircle2,
 } from 'lucide-react';
-import { LEAVE_QUOTAS, ROLE_MAP, computeRouteForRequest } from '../data/hrmsData';
+import { LEAVE_QUOTAS, ROLE_MAP, computeRouteForRequest, isOnDutyRequest } from '../data/hrmsData';
 import { downloadCsv } from '../utils/csvExport';
 import {
   canDownloadApprovedDocument,
@@ -203,10 +205,47 @@ export function LeavesView({ requests, onInspectRequest, onOpenApplyModal }) {
                       )}
                     </td>
                     <td className="py-3.5 px-4">
-                      <StatusPill status={req.status} />
+                      <div className="space-y-1">
+                        <StatusPill status={req.status} />
+                        {isOnDutyRequest(req) && req.status === 'Approved' && (
+                          <div className="text-[10px] font-semibold">
+                            {req.odProof?.status === 'Verified' ? (
+                              <span className="inline-flex items-center gap-1 text-emerald-700">
+                                <CheckCircle2 className="w-3 h-3" /> OD Proof Verified (0 LOP)
+                              </span>
+                            ) : req.odProof?.status === 'In Verification' ? (
+                              <span className="text-amber-700">
+                                Proof at {ROLE_MAP[req.odProof.route[req.odProof.currentStepIndex]]?.shortLabel}
+                              </span>
+                            ) : (
+                              <span className="text-rose-700">
+                                Return Proof Pending (LOP Risk)
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </td>
                     <td className="py-3.5 px-5 text-right">
                       <div className="inline-flex items-center gap-1.5">
+                        {isOnDutyRequest(req) &&
+                          req.status === 'Approved' &&
+                          (!req.odProof ||
+                            req.odProof.status === 'Pending Upload' ||
+                            req.odProof.status === 'Returned') && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onInspectRequest(req.id);
+                              }}
+                              title="Upload post-OD return document to avoid Loss of Pay"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold cursor-pointer"
+                            >
+                              <Upload className="w-3 h-3" />
+                              Upload OD Doc
+                            </button>
+                          )}
                         {canDownloadApprovedDocument(req) && (
                           <button
                             type="button"
@@ -376,10 +415,47 @@ export function PermissionsView({ requests, onInspectRequest, onOpenApplyModal }
                       )}
                     </td>
                     <td className="py-3.5 px-4">
-                      <StatusPill status={req.status} />
+                      <div className="space-y-1">
+                        <StatusPill status={req.status} />
+                        {isOnDutyRequest(req) && req.status === 'Approved' && (
+                          <div className="text-[10px] font-semibold">
+                            {req.odProof?.status === 'Verified' ? (
+                              <span className="inline-flex items-center gap-1 text-emerald-700">
+                                <CheckCircle2 className="w-3 h-3" /> OD Proof Verified (0 LOP)
+                              </span>
+                            ) : req.odProof?.status === 'In Verification' ? (
+                              <span className="text-amber-700">
+                                Proof at {ROLE_MAP[req.odProof.route[req.odProof.currentStepIndex]]?.shortLabel}
+                              </span>
+                            ) : (
+                              <span className="text-rose-700">
+                                Return Proof Pending (LOP Risk)
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </td>
                     <td className="py-3.5 px-5 text-right">
                       <div className="inline-flex items-center gap-1.5">
+                        {isOnDutyRequest(req) &&
+                          req.status === 'Approved' &&
+                          (!req.odProof ||
+                            req.odProof.status === 'Pending Upload' ||
+                            req.odProof.status === 'Returned') && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onInspectRequest(req.id);
+                              }}
+                              title="Upload post-OD return document to avoid Loss of Pay"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold cursor-pointer"
+                            >
+                              <Upload className="w-3 h-3" />
+                              Upload OD Doc
+                            </button>
+                          )}
                         {canDownloadApprovedDocument(req) && (
                           <button
                             type="button"

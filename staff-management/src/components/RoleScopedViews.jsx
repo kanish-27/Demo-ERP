@@ -11,12 +11,14 @@ import {
   Download,
   Search,
   CalendarClock,
+  FileText,
 } from 'lucide-react';
 import {
   DEPARTMENT_ROSTER,
   SUBSTITUTE_OPTIONS,
   ATTENDANCE_LOGS,
   ROLE_MAP,
+  isOnDutyRequest,
 } from '../data/hrmsData';
 import { downloadCsv } from '../utils/csvExport';
 import { StatusPill } from './TransferInspectorDrawer';
@@ -30,6 +32,8 @@ export function RoleApprovalQueueView({
   onInspectRequest,
   onQuickApprove,
   onSendBackRequest,
+  onVerifyOdProof,
+  onReturnOdProof,
 }) {
   const [subChoices, setSubChoices] = useState({});
 
@@ -45,6 +49,13 @@ export function RoleApprovalQueueView({
 
   const waitingHere = scopedRequests.filter(
     (r) => r.status === 'In Review' && r.route[r.currentStepIndex] === activeRole.id
+  );
+  const odProofWaitingHere = requests.filter(
+    (r) =>
+      (!categoryFilter || categoryFilter === 'Leave') &&
+      isOnDutyRequest(r) &&
+      r.odProof?.status === 'In Verification' &&
+      r.odProof.route?.[r.odProof.currentStepIndex] === activeRole.id
   );
   const alreadyProcessed = scopedRequests.filter(
     (r) => !(r.status === 'In Review' && r.route[r.currentStepIndex] === activeRole.id)
@@ -64,7 +75,9 @@ export function RoleApprovalQueueView({
         </div>
         <div className="flex items-center gap-3">
           <div className="px-4 py-2 rounded-xl bg-amber-50 border border-amber-200 text-xs">
-            <span className="font-bold text-amber-900">{waitingHere.length}</span>{' '}
+            <span className="font-bold text-amber-900">
+              {waitingHere.length + odProofWaitingHere.length}
+            </span>{' '}
             <span className="text-amber-800">Awaiting Action</span>
           </div>
           <div className="px-4 py-2 rounded-xl bg-white border border-[#E5E2DC] text-xs">
@@ -224,6 +237,90 @@ export function RoleApprovalQueueView({
           </div>
         )}
       </div>
+
+      {/* Post-OD Return Documents Awaiting Verification (HOD -> Dean -> Principal) */}
+      {odProofWaitingHere.length > 0 && (
+        <div className="bg-white rounded-2xl border border-teal-200 overflow-hidden">
+          <div className="px-6 py-4 border-b border-teal-100 bg-teal-50/60 flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-bold text-[#131B1E] flex items-center gap-2">
+              <FileText className="w-4 h-4 text-teal-700" />
+              Post-OD Return Documents Awaiting {activeRole.shortLabel} Verification ({odProofWaitingHere.length})
+            </h2>
+            <span className="text-[11px] text-teal-900 font-medium">
+              Verify uploaded OD proof so staff stays protected from Loss of Pay (LOP)
+            </span>
+          </div>
+
+          <div className="divide-y divide-[#F2EFE8]">
+            {odProofWaitingHere.map((req) => {
+              const proof = req.odProof;
+              const route = proof.route || ['L2_HOD', 'L3_DEAN', 'L4_PRINCIPAL_HR'];
+              const isFinalStep = proof.currentStepIndex >= route.length - 1;
+              const nextRole = !isFinalStep ? ROLE_MAP[route[proof.currentStepIndex + 1]] : null;
+
+              return (
+                <div
+                  key={`od-${req.id}`}
+                  className="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-[#FAF9F6] transition"
+                >
+                  <div className="space-y-1.5 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono-code text-xs font-bold px-2 py-0.5 rounded bg-[#0F1A1C] text-white">
+                        {req.id}
+                      </span>
+                      <span className="text-xs font-bold text-[#131B1E]">{req.subType} · Return Proof</span>
+                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
+                        {proof.fileName} ({proof.fileSize})
+                      </span>
+                    </div>
+                    <p className="text-xs text-[#323C3F]">
+                      <strong>{proof.docType}:</strong> {proof.remark}
+                    </p>
+                    <div className="text-[11px] text-[#6E777A]">
+                      Staff: <strong className="text-[#131B1E]">{ROLE_MAP[req.applicantId]?.name}</strong> · OD Dates: {req.fromDate} ({req.durationLabel}) · Uploaded {proof.uploadedAt}
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => onInspectRequest(req.id)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#DFDCD5] bg-white hover:bg-[#EFECE4] text-xs font-semibold text-[#131B1E] cursor-pointer"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      Inspect Document
+                    </button>
+                    {onReturnOdProof && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onReturnOdProof(req.id, `Returned by ${activeRole.shortLabel} for clearer OD proof.`)
+                        }
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-rose-200 bg-white hover:bg-rose-50 text-xs font-semibold text-rose-700 cursor-pointer"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        Return
+                      </button>
+                    )}
+                    {onVerifyOdProof && (
+                      <button
+                        type="button"
+                        onClick={() => onVerifyOdProof(req.id, '')}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold cursor-pointer shadow-2xs"
+                      >
+                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        {isFinalStep
+                          ? 'Final Approve OD (0 LOP)'
+                          : `Verify Proof -> ${nextRole?.shortLabel}`}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Already Processed / Downstream */}
       <div className="bg-white rounded-2xl border border-[#E5E2DC] overflow-hidden">
